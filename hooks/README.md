@@ -25,3 +25,10 @@ git -c hook.conventional-commit.enabled=false commit -m "..."
 git config --global --remove-section hook.conventional-commit
 rm -f ~/.config/git/hooks/conventional-commit
 ```
+
+## Test
+```bash
+hooks/test.sh
+```
+
+Runs in a temporary home directory, so it does not touch your git config. CI runs it on Linux and macOS.

@@ -1,0 +1,24 @@
+name: Hooks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint
+        if: runner.os == 'Linux'
+        run: shellcheck hooks/conventional-commit hooks/*.sh
+      - name: Test
+        run: hooks/test.sh
