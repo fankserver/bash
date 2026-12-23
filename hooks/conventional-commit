@@ -1,0 +1,51 @@
+#!/bin/sh
+# Reject commit messages that do not follow Conventional Commits.
+# Runs as commit-msg, and as prepare-commit-msg because --no-verify skips commit-msg.
+# Disable in one repo: git config hook.conventional-commit.enabled false
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+
+# Only prepare-commit-msg passes a source. Check final (-m/-F) messages here;
+# commit-msg sees the rest after editing.
+if [ $# -gt 1 ]; then
+    [ "$2" = message ] && [ "$GIT_EDITOR" = : ] || exit 0
+fi
+
+# Rebase and cherry-pick replay existing messages.
+[ -e "$(git rev-parse --git-path CHERRY_PICK_HEAD)" ] && exit 0
+
+# Git strips comment lines only when an editor was used.
+if [ "$GIT_EDITOR" = : ]; then
+    message=$(cat "$1")
+else
+    message=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1")
+fi
+message=$(printf '%s\n' "$message" | sed '/[^[:space:]]/,$!d')
+subject=$(printf '%s\n' "$message" | sed -n 1p)
+second=$(printf '%s\n' "$message" | sed -n 2p)
+
+# Git itself aborts on an empty message.
+[ -n "$subject" ] || exit 0
+
+case $subject in
+    'Merge '* | 'Revert "'* | 'Reapply "'* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+esac
+
+if ! printf '%s\n' "$subject" | grep -Eq "^($types)(\([^() ][^()]*\))?!?: [^[:space:]]"; then
+    problem='The subject must be: type(scope): description'
+elif printf '%s' "$second" | grep -q '[^[:space:]]'; then
+    problem='Leave a blank line between the subject and the body.'
+else
+    exit 0
+fi
+
+cat >&2 <<MSG
+Commit rejected: not a Conventional Commit.
+  $subject
+
+$problem
+  Types: $(printf '%s' "$types" | sed 's/|/, /g')
+  The scope is optional; add ! before the colon for a breaking change.
+  Example: fix(serving): release KV pages on cancel
+MSG
+exit 1
